@@ -17,11 +17,13 @@ def alert_list(request):
     result = []
     for a in alerts[:100]:              # only the latest 100
         result.append({
-            "id":         a.id,
-            "txn_type":   a.transaction.txn_type,
-            "amount":     a.transaction.amount,
-            "risk_score": a.transaction.risk_score,
-            "status":     a.status,
+            "id":          a.id,
+            "txn_type":    a.transaction.txn_type,
+            "sender_id":   a.transaction.sender_id,
+            "receiver_id": a.transaction.receiver_id,
+            "amount":      a.transaction.amount,
+            "risk_score":  a.transaction.risk_score,
+            "status":      a.status,
         })
     return Response(result)
 

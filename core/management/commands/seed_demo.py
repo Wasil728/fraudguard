@@ -43,7 +43,7 @@ def seed_persona_histories():
         if Transaction.objects.filter(sender_id=sender_id, receiver_id=receiver_id, amount=amount, is_fraud=False).exists():
             continue
         new_org = old_org - amount
-        new_dest = old_dest - amount if txn_type == "CASH_OUT" else old_dest + amount
+        new_dest = old_dest + amount
         when = now - timedelta(days=days_ago)
         features = build_features(txn_type, amount, old_org, new_org, old_dest, new_dest)
         score, _ = predict(features)

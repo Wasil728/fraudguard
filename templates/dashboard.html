@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Dashboard - FraudGuard Enterprise{% endblock %}
+{% block title %}Dashboard - FraudGuard{% endblock %}
 {% block content %}
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
     <div>
@@ -106,6 +106,7 @@
                 <tr>
                     <th class="ps-4">Alert ID</th>
                     <th>Type</th>
+                    <th>Parties (Sender &rarr; Receiver)</th>
                     <th>Amount (INR)</th>
                     <th>Risk Score</th>
                     <th>Status</th>
@@ -122,7 +123,12 @@
                         <span class="badge bg-light text-dark border">{{ a.transaction.txn_type }}</span>
                     </td>
                     <td>
-                        <span class="fw-bold text-dark">₹{{ a.transaction.amount }}</span>
+                        <span class="font-monospace small text-muted">{{ a.transaction.sender_id }}</span>
+                        <i class="bi bi-arrow-right mx-1 text-secondary" style="font-size: 0.72rem;"></i>
+                        <span class="font-monospace small text-dark">{{ a.transaction.receiver_id }}</span>
+                    </td>
+                    <td>
+                        <span class="fw-bold text-dark">₹{{ a.transaction.amount|floatformat:0 }}</span>
                     </td>
                     <td>
                         <span class="risk-score-pill {% if a.transaction.risk_score >= 50 %}risk-pill-high{% else %}risk-pill-low{% endif %}">
@@ -144,7 +150,7 @@
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="6" class="text-center py-5 text-muted">
+                    <td colspan="7" class="text-center py-5 text-muted">
                         <i class="bi bi-check-circle-fill text-success fs-1 d-block mb-2"></i>
                         No active alerts pending. System running clean.
                     </td>

@@ -117,3 +117,50 @@ class CheckTransactionTests(APITestCase):
         self.assertLess(response.data["behavior_delta"], -50)
         self.assertLess(response.data["risk_score"], 50)
         self.assertFalse(response.data["is_fraud"])
+
+    def test_multiple_small_routine_clicks_do_not_trigger_smurfing(self):
+        """Three small routine payments in 10 mins to a trusted payee stay safe (<40k burst)."""
+        now = timezone.now()
+        for days_ago in (10, 7, 4):
+            Transaction.objects.create(
+                sender_id="repeat_buyer@upi",
+                receiver_id="chai_shop@upi",
+                txn_type="TRANSFER",
+                amount=3000,
+                old_balance_org=20000,
+                new_balance_org=17000,
+                old_balance_dest=5000,
+                new_balance_dest=8000,
+                timestamp=now - timedelta(days=days_ago),
+                risk_score=0.0,
+                is_fraud=False,
+            )
+        for mins_ago in (3, 2, 1):
+            Transaction.objects.create(
+                sender_id="repeat_buyer@upi",
+                receiver_id="chai_shop@upi",
+                txn_type="TRANSFER",
+                amount=2000,
+                old_balance_org=15000,
+                new_balance_org=13000,
+                old_balance_dest=8000,
+                new_balance_dest=10000,
+                timestamp=now - timedelta(minutes=mins_ago),
+                risk_score=0.0,
+                is_fraud=False,
+            )
+
+        fourth_small = {
+            "sender_id": "repeat_buyer@upi",
+            "receiver_id": "chai_shop@upi",
+            "txn_type": "TRANSFER",
+            "amount": 4000,
+            "old_balance_org": 4000,
+            "new_balance_org": 0,
+            "old_balance_dest": 10000,
+            "new_balance_dest": 14000,
+        }
+        response = self.client.post("/api/transactions/", fourth_small, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(response.data["risk_score"], 50)
+        self.assertFalse(response.data["is_fraud"])

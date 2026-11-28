@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Fraud Alerts Queue - FraudGuard Enterprise{% endblock %}
+{% block title %}Fraud Alerts Queue - FraudGuard{% endblock %}
 {% block content %}
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
     <div>
@@ -34,6 +34,7 @@
                 <tr>
                     <th class="ps-4">Alert ID</th>
                     <th>Type</th>
+                    <th>Parties (Sender &rarr; Receiver)</th>
                     <th>Amount (INR)</th>
                     <th>Risk Score</th>
                     <th>Current Status</th>
@@ -42,7 +43,7 @@
             </thead>
             <tbody id="alerts-body">
                 <tr>
-                    <td colspan="6" class="text-center py-5 text-muted">
+                    <td colspan="7" class="text-center py-5 text-muted">
                         <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                         Fetching alerts queue...
                     </td>
@@ -55,12 +56,21 @@
 
 {% block scripts %}
 <script>
+function escapeHtml(str) {
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
 async function loadAlerts(status) {
     const body = document.getElementById("alerts-body");
     const countLabel = document.getElementById("alert-count-label");
     body.innerHTML = `
         <tr>
-            <td colspan="6" class="text-center py-5 text-muted">
+            <td colspan="7" class="text-center py-5 text-muted">
                 <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
                 Updating queue...
             </td>
@@ -72,7 +82,7 @@ async function loadAlerts(status) {
         const alerts = await response.json();
         body.innerHTML = "";
 
-        countLabel.textContent = `${alerts.length} transaction${alerts.length === 1 ? '' : 's'} recorded`;
+        countLabel.textContent = `${alerts.length} alert${alerts.length === 1 ? '' : 's'} shown`;
 
         for (const a of alerts) {
             let statusBadgeClass = "status-new";
@@ -86,6 +96,7 @@ async function loadAlerts(status) {
             }
 
             const riskClass = a.risk_score >= 50 ? "risk-pill-high" : "risk-pill-low";
+            const fmtAmount = Number(a.amount).toLocaleString("en-IN");
 
             body.innerHTML += `
                 <tr>
@@ -93,10 +104,15 @@ async function loadAlerts(status) {
                         <span class="fw-semibold text-dark">#${a.id}</span>
                     </td>
                     <td>
-                        <span class="badge bg-light text-dark border">${a.txn_type}</span>
+                        <span class="badge bg-light text-dark border">${escapeHtml(a.txn_type)}</span>
                     </td>
                     <td>
-                        <span class="fw-bold text-dark">₹${a.amount}</span>
+                        <span class="font-monospace small text-muted">${escapeHtml(a.sender_id || "-")}</span>
+                        <i class="bi bi-arrow-right mx-1 text-secondary" style="font-size: 0.72rem;"></i>
+                        <span class="font-monospace small text-dark">${escapeHtml(a.receiver_id || "-")}</span>
+                    </td>
+                    <td>
+                        <span class="fw-bold text-dark">₹${fmtAmount}</span>
                     </td>
                     <td>
                         <span class="risk-score-pill ${riskClass}">${a.risk_score}/100</span>
@@ -120,7 +136,7 @@ async function loadAlerts(status) {
         if (alerts.length === 0) {
             body.innerHTML = `
                 <tr>
-                    <td colspan="6" class="text-center py-5 text-muted">
+                    <td colspan="7" class="text-center py-5 text-muted">
                         <i class="bi bi-check2-circle text-success fs-2 d-block mb-2"></i>
                         No alerts match the selected criteria.
                     </td>
@@ -130,7 +146,7 @@ async function loadAlerts(status) {
     } catch (e) {
         body.innerHTML = `
             <tr>
-                <td colspan="6" class="text-danger text-center py-4">
+                <td colspan="7" class="text-danger text-center py-4">
                     <i class="bi bi-exclamation-triangle-fill me-1"></i> Failed to communicate with alerts API.
                 </td>
             </tr>

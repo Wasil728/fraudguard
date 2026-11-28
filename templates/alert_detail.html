@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Investigation #{{ alert.id }} - FraudGuard Enterprise{% endblock %}
+{% block title %}Investigation #{{ alert.id }} - FraudGuard{% endblock %}
 {% block content %}
 <div class="mb-3">
     <a href="{% url 'alerts' %}" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
@@ -183,20 +183,8 @@ const labels = [];
 const impacts = [];
 const colours = [];
 
-const friendlyFeatureMap = {
-    "error_balance_org": "Sender Balance Discrepancy",
-    "error_balance_dest": "Receiver Balance Discrepancy",
-    "amount": "Transaction Volume",
-    "old_balance_org": "Sender Initial Balance",
-    "new_balance_org": "Sender Final Balance",
-    "old_balance_dest": "Receiver Initial Balance",
-    "new_balance_dest": "Receiver Final Balance",
-    "type_CASH_OUT": "Cash-Out Type",
-    "type_TRANSFER": "Transfer Type"
-};
-
 for (const r of reasons) {
-    labels.push(friendlyFeatureMap[r.feature] || r.feature);
+    labels.push(r.feature);
     impacts.push(r.impact);
     if (r.impact >= 0) { 
         colours.push("#ef4444"); // red pushes risk higher

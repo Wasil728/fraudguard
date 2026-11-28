@@ -29,7 +29,7 @@ presets = [
     ('4. Small Cash-Out', {
         'txn_type': 'CASH_OUT', 'amount': 2000,
         'old_balance_org': 50000, 'new_balance_org': 48000,
-        'old_balance_dest': 10000, 'new_balance_dest': 8000,
+        'old_balance_dest': 10000, 'new_balance_dest': 12000,
         'sender_id': 'rahul_sharma@upi', 'receiver_id': 'sbi_atm_kiosk'
     }),
     ('5. Zero-Bal Routine Student Pay', {

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Model Analytics & Telemetry - FraudGuard Enterprise{% endblock %}
+{% block title %}Model Analytics & Telemetry - FraudGuard{% endblock %}
 {% block content %}
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
     <div>
@@ -17,7 +17,7 @@
                     <h5 class="h6 mb-0 fw-bold text-dark">Daily Transaction Volume vs Flagged Anomaly Trend</h5>
                     <small class="text-muted">Comparing total incoming UPI stream vs model flagged interventions</small>
                 </div>
-                <div class="badge bg-light text-secondary border">7-Day Rolling</div>
+                <div class="badge bg-light text-secondary border">Historical Daily Trend</div>
             </div>
             <div style="min-height: 280px;">
                 <canvas id="trendChart"></canvas>

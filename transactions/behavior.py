@@ -51,11 +51,11 @@ def evaluate_behavior(
     burst_total = recent_total + amount
     velocity_triggered = False
 
-    if recent_count >= 3:
+    if recent_count >= 5:
         delta += 92.0
         velocity_triggered = True
         checks.append({
-            "check": "Velocity / Smurfing Check",
+            "check": "Velocity / Bot Burst Check",
             "detail": f"{recent_count} prior transactions in last 10 mins (burst total ₹{burst_total:,.0f})",
             "impact": 92,
             "status": "risk",
@@ -193,7 +193,7 @@ def evaluate_behavior(
         and not velocity_triggered
         and amount <= max(avg_amount * 2.5, 5000.0)
         and amount <= 15000.0
-        and recent_count < 3
+        and recent_count < 4
     ):
         delta -= 65.0
         checks.append({
