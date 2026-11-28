@@ -30,7 +30,13 @@ presets = [
         'txn_type': 'CASH_OUT', 'amount': 2000,
         'old_balance_org': 50000, 'new_balance_org': 48000,
         'old_balance_dest': 10000, 'new_balance_dest': 8000,
-        'sender_id': 'rahul@upi', 'receiver_id': 'atm_kiosk'
+        'sender_id': 'rahul_sharma@upi', 'receiver_id': 'sbi_atm_kiosk'
+    }),
+    ('5. Zero-Bal Routine Student Pay', {
+        'txn_type': 'TRANSFER', 'amount': 4000,
+        'old_balance_org': 4000, 'new_balance_org': 0,
+        'old_balance_dest': 20000, 'new_balance_dest': 24000,
+        'sender_id': 'rahul_sharma@upi', 'receiver_id': 'grocery_store@upi'
     }),
 ]
 
@@ -42,7 +48,10 @@ for name, payload in presets:
     err_org = payload['new_balance_org'] + payload['amount'] - payload['old_balance_org']
     err_dest = payload['old_balance_dest'] + payload['amount'] - payload['new_balance_dest']
     print(f'Math Checks: errorBalanceOrig={err_org}, errorBalanceDest={err_dest}')
-    print(f"Result: Risk Score = {res.get('risk_score')}% | Is Fraud = {res.get('is_fraud')}")
+    print(f"Result: Final={res.get('risk_score')}% (ML={res.get('ml_score')}%, Context={res.get('behavior_delta'):+}%) | Is Fraud = {res.get('is_fraud')}")
+    print('Stage 2 Behavioral Checks:')
+    for b in res.get('behavior_checks', []):
+        print(f"  - {b['check']}: {b['impact']:+}% ({b['detail']})")
     print('Top SHAP Factors:')
     for f in res.get('explanation', []):
         direction = 'RAISES RISK' if f['impact'] > 0 else 'LOWERS RISK'

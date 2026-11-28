@@ -1,5 +1,11 @@
+from datetime import timedelta
+
 from django.contrib.auth.models import User
+from django.utils import timezone
 from rest_framework.test import APITestCase
+
+from alerts.models import FraudAlert
+from transactions.models import Transaction
 
 
 class CheckTransactionTests(APITestCase):
@@ -35,4 +41,79 @@ class CheckTransactionTests(APITestCase):
         response = self.client.post("/api/transactions/", self.normal, format="json")
         self.assertEqual(response.status_code, 200)
         self.assertTrue(0 <= response.data["risk_score"] <= 100)
+        self.assertIn("ml_score", response.data)
+        self.assertIn("behavior_delta", response.data)
+        self.assertIn("behavior_checks", response.data)
         self.assertEqual(len(response.data["explanation"]), 5)
+
+    def test_smurfing_velocity_detection(self):
+        """Three rapid split transfers in 10 mins trigger fraud even when balance stays > 0."""
+        now = timezone.now()
+        for i in range(2):
+            Transaction.objects.create(
+                sender_id="smurf_sender@upi",
+                receiver_id="smurf_mule@upi",
+                txn_type="TRANSFER",
+                amount=20000,
+                old_balance_org=100000 - i * 20000,
+                new_balance_org=80000 - i * 20000,
+                old_balance_dest=i * 20000,
+                new_balance_dest=(i + 1) * 20000,
+                timestamp=now - timedelta(minutes=2 - i),
+                risk_score=10.0,
+                is_fraud=False,
+            )
+
+        third_split = {
+            "sender_id": "smurf_sender@upi",
+            "receiver_id": "smurf_mule@upi",
+            "txn_type": "TRANSFER",
+            "amount": 20000,
+            "old_balance_org": 60000,
+            "new_balance_org": 40000,
+            "old_balance_dest": 40000,
+            "new_balance_dest": 60000,
+        }
+        response = self.client.post("/api/transactions/", third_split, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(response.data["ml_score"], 50)
+        self.assertGreaterEqual(response.data["behavior_delta"], 85)
+        self.assertGreaterEqual(response.data["risk_score"], 85)
+        self.assertTrue(response.data["is_fraud"])
+        alert = FraudAlert.objects.latest("id")
+        self.assertTrue(len(alert.behavior_notes) > 0)
+
+    def test_zero_balance_trusted_payee_safeguard(self):
+        """Regular small transfer emptying balance to a trusted payee avoids false block."""
+        now = timezone.now()
+        for days_ago in (10, 7, 4, 2):
+            Transaction.objects.create(
+                sender_id="student_zero@upi",
+                receiver_id="canteen@upi",
+                txn_type="TRANSFER",
+                amount=3000,
+                old_balance_org=15000,
+                new_balance_org=12000,
+                old_balance_dest=10000,
+                new_balance_dest=13000,
+                timestamp=now - timedelta(days=days_ago),
+                risk_score=0.0,
+                is_fraud=False,
+            )
+
+        routine_zero_out = {
+            "sender_id": "student_zero@upi",
+            "receiver_id": "canteen@upi",
+            "txn_type": "TRANSFER",
+            "amount": 4000,
+            "old_balance_org": 4000,
+            "new_balance_org": 0,
+            "old_balance_dest": 13000,
+            "new_balance_dest": 17000,
+        }
+        response = self.client.post("/api/transactions/", routine_zero_out, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertGreater(response.data["ml_score"], 90)
+        self.assertLess(response.data["behavior_delta"], -50)
+        self.assertLess(response.data["risk_score"], 50)
+        self.assertFalse(response.data["is_fraud"])

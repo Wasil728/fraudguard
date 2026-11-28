@@ -14,7 +14,8 @@ class FraudAlert(models.Model):
 
     # one alert belongs to exactly one transaction
     transaction = models.OneToOneField(Transaction, on_delete=models.CASCADE)
-    shap_explanation = models.JSONField(default=list)   # the reasons, saved as a list
+    shap_explanation = models.JSONField(default=list)   # the ML reasons, saved as a list
+    behavior_notes = models.JSONField(default=list)     # Stage 2 banking context checks
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="new")
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

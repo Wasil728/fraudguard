@@ -135,17 +135,13 @@ Because model weights are large, they are excluded from GitHub.
 
 ---
 
-### Step 7: Apply Migrations & Create Superuser
+### Step 7: Apply Migrations, Seed Demo Data & Create Superuser
 
-Run migrations to create the database tables:
+Run migrations to create the database tables, load demo analytics metrics & realistic persona baselines, and create an admin login:
 
 ```bash
 python manage.py migrate
-```
-
-Create an admin account to log into the Django panel:
-
-```bash
+python manage.py seed_demo
 python manage.py createsuperuser
 ```
 *(Enter your desired username, email, and password).*

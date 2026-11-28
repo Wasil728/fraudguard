@@ -31,6 +31,10 @@
                         <i class="bi bi-cash-coin"></i>
                         <span>Drain + Cash-Out</span>
                     </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" id="fill-fraud-smurf">
+                        <i class="bi bi-arrow-repeat"></i>
+                        <span>Smurfing (Rapid ₹20k)</span>
+                    </button>
                     <button type="button" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1" id="fill-normal-upi">
                         <i class="bi bi-check-circle-fill"></i>
                         <span>Normal UPI Transfer</span>
@@ -39,7 +43,12 @@
                         <i class="bi bi-wallet2"></i>
                         <span>Small Cash-Out</span>
                     </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" id="fill-zero-bal-legit">
+                        <i class="bi bi-person-check-fill"></i>
+                        <span>Zero-Bal Student Pay</span>
+                    </button>
                 </div>
+                <div id="preset-hint" class="text-muted mt-2 d-none" style="font-size: 0.76rem;"></div>
             </div>
 
             <form id="txn-form">
@@ -158,21 +167,56 @@ function setValues(type, amount, oldOrg, newOrg, oldDest, newDest, senderId, rec
     if (receiverId) form.elements["receiver_id"].value = receiverId;
 }
 
+const presetHint = document.getElementById("preset-hint");
+
+function showHint(text) {
+    if (!text) {
+        presetHint.classList.add("d-none");
+        presetHint.textContent = "";
+    } else {
+        presetHint.classList.remove("d-none");
+        presetHint.textContent = text;
+    }
+}
+
+function escapeHtml(str) {
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
 // Preset Scenario Handlers
 document.getElementById("fill-fraud-drain").addEventListener("click", function () {
     setValues("TRANSFER", 250000, 250000, 0, 0, 250000, "victim_user@upi", "thief_mule@upi");
+    showHint("Scenario: Sudden ₹2,50,000 full-balance account takeover transfer to a mule account.");
 });
 
 document.getElementById("fill-fraud-cashout").addEventListener("click", function () {
     setValues("CASH_OUT", 100000, 100000, 0, 0, 0, "victim_user@upi", "atm_kiosk_99");
+    showHint("Scenario: Account emptied via ATM / cash withdrawal leaving ₹0 digital balance.");
+});
+
+document.getElementById("fill-fraud-smurf").addEventListener("click", function () {
+    setValues("TRANSFER", 20000, 100000, 80000, 0, 20000, "arjun_patel@upi", "split_mule@upi");
+    showHint("Smurfing Demo: Click 'Run Real-Time Risk Evaluation' 3 times rapidly to see Velocity Check catch split transfers even without ₹0 balance!");
 });
 
 document.getElementById("fill-normal-upi").addEventListener("click", function () {
     setValues("TRANSFER", 5000, 80000, 75000, 20000, 25000, "rahul_sharma@upi", "grocery_store@upi");
+    showHint("Scenario: Routine ₹5,000 transfer from Rahul to a trusted repeat merchant.");
 });
 
 document.getElementById("fill-small-cashout").addEventListener("click", function () {
     setValues("CASH_OUT", 2000, 50000, 48000, 10000, 8000, "rahul_sharma@upi", "sbi_atm_kiosk");
+    showHint("Scenario: Normal ₹2,000 ATM withdrawal within Rahul's regular spending pattern.");
+});
+
+document.getElementById("fill-zero-bal-legit").addEventListener("click", function () {
+    setValues("TRANSFER", 4000, 4000, 0, 20000, 24000, "rahul_sharma@upi", "grocery_store@upi");
+    showHint("Zero-Balance Safeguard Demo: Balance drops to ₹0, but Rahul has paid grocery_store@upi safely before — avoids false positive!");
 });
 
 form.addEventListener("submit", async function (event) {
@@ -218,6 +262,8 @@ form.addEventListener("submit", async function (event) {
         }
 
         const score = answer.risk_score;
+        const mlScore = answer.ml_score ?? score;
+        const behaviorDelta = answer.behavior_delta ?? 0;
         const isFraud = answer.is_fraud;
         const threshold = answer.threshold;
 
@@ -229,24 +275,51 @@ form.addEventListener("submit", async function (event) {
         let strokeColor = "#10b981"; // green
         let verdictTitle = "LEGITIMATE TRANSACTION";
         let verdictBadge = "bg-success-subtle text-success border border-success-subtle";
-        let verdictDesc = "Transaction parameters match normal consumer spending patterns. Low risk score.";
-        let iconClass = "bi-check-circle-fill text-success";
+        let verdictDesc = "Transaction matches normal patterns and safe historical behavior. Approved.";
 
-        if (score >= 70) {
+        if (isFraud && score >= 70) {
             strokeColor = "#ef4444"; // red
             verdictTitle = "FRAUD DETECTED · BLOCKED";
             verdictBadge = "bg-danger-subtle text-danger border border-danger-subtle";
-            verdictDesc = "High anomaly detected. Account drain pattern or destination discrepancy. Fraud Alert raised.";
-            iconClass = "bi-shield-slash-fill text-danger";
-        } else if (score >= threshold) {
+            verdictDesc = "High anomaly detected by ML pattern and/or banking velocity/context checks. Fraud Alert raised.";
+        } else if (isFraud) {
             strokeColor = "#f59e0b"; // amber
             verdictTitle = "SUSPICIOUS · FLAGGED FOR REVIEW";
             verdictBadge = "bg-warning-subtle text-warning-emphasis border border-warning-subtle";
             verdictDesc = "Risk score exceeds active threshold. Held for compliance officer review.";
-            iconClass = "bi-exclamation-triangle-fill text-warning";
+        } else if (score >= 40) {
+            strokeColor = "#f59e0b"; // amber
+            verdictTitle = "ELEVATED · APPROVED (BELOW THRESHOLD)";
+            verdictBadge = "bg-warning-subtle text-warning-emphasis border border-warning-subtle";
+            verdictDesc = "Some risk signals noticed, but hybrid score remains below the active alert threshold.";
         }
 
-        // Build Explainable Factors breakdown
+        // Build Stage 2 Banking Context Checks breakdown
+        let behaviorHtml = "";
+        for (const b of (answer.behavior_checks || [])) {
+            let badgeHtml = `<span class="badge bg-light text-secondary border">0% Neutral</span>`;
+            if (b.impact > 0) {
+                badgeHtml = `<span class="shap-badge-raise">+${b.impact}% Risk</span>`;
+            } else if (b.impact < 0) {
+                badgeHtml = `<span class="shap-badge-lower">${b.impact}% Relief</span>`;
+            } else if (b.status === "safe") {
+                badgeHtml = `<span class="shap-badge-lower">Verified Safe</span>`;
+            }
+
+            behaviorHtml += `
+                <div class="shap-factor-row d-flex justify-content-between align-items-center">
+                    <div class="pe-2">
+                        <div class="shap-factor-name">${escapeHtml(b.check)}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">${escapeHtml(b.detail)}</div>
+                    </div>
+                    <div class="text-end text-nowrap">
+                        ${badgeHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Build Stage 1 Explainable Factors (TreeSHAP) breakdown
         let factorsHtml = "";
         const featureDescriptions = {
             "Sender balance check": "Verifies if money sent matches ledger deduction",
@@ -268,7 +341,7 @@ form.addEventListener("submit", async function (event) {
             factorsHtml += `
                 <div class="shap-factor-row d-flex justify-content-between align-items-center">
                     <div>
-                        <div class="shap-factor-name">${r.feature}</div>
+                        <div class="shap-factor-name">${escapeHtml(r.feature)}</div>
                         <div class="text-muted" style="font-size: 0.75rem;">${desc}</div>
                     </div>
                     <div class="text-end">
@@ -278,6 +351,7 @@ form.addEventListener("submit", async function (event) {
             `;
         }
 
+        const deltaSign = behaviorDelta > 0 ? "+" : "";
         resultCard.innerHTML = `
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                 <h5 class="h6 mb-0 fw-bold text-dark">
@@ -287,7 +361,7 @@ form.addEventListener("submit", async function (event) {
             </div>
 
             <!-- Gauge & Verdict Section -->
-            <div class="gauge-container">
+            <div class="gauge-container pb-2">
                 <div class="gauge-circle">
                     <svg class="gauge-svg" width="140" height="140" viewBox="0 0 140 140">
                         <circle class="gauge-bg" cx="70" cy="70" r="${radius}"></circle>
@@ -303,17 +377,32 @@ form.addEventListener("submit", async function (event) {
                 </div>
                 <div class="text-center mt-3">
                     <div class="fw-bold fs-6 text-dark">${verdictTitle}</div>
-                    <p class="text-muted small mb-0 px-3">${verdictDesc}</p>
-                    <div class="badge bg-light text-secondary border mt-2">
-                        Active Alert Threshold: ${threshold}%
+                    <p class="text-muted small mb-2 px-3">${verdictDesc}</p>
+                    <div class="d-flex flex-wrap justify-content-center gap-2 mt-1">
+                        <span class="badge bg-light text-dark border">ML Pattern: ${mlScore}%</span>
+                        <span class="badge bg-light text-dark border">Bank Context: ${deltaSign}${behaviorDelta}%</span>
+                        <span class="badge bg-light text-secondary border">Threshold: ${threshold}%</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Explainable Factors -->
+            <!-- Stage 2: Banking Context Checks -->
+            ${behaviorHtml ? `
             <div class="mt-3">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="fw-bold small text-dark">Why This Decision Was Made:</span>
+                    <span class="fw-bold small text-dark"><i class="bi bi-bank2 text-primary me-1"></i>Stage 2: Banking History Checks</span>
+                    <span class="text-muted" style="font-size: 0.72rem;">MySQL Context</span>
+                </div>
+                <div class="shap-list">
+                    ${behaviorHtml}
+                </div>
+            </div>
+            ` : ""}
+
+            <!-- Stage 1: Explainable AI Factors -->
+            <div class="mt-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold small text-dark"><i class="bi bi-cpu text-primary me-1"></i>Stage 1: AI Ledger Factors (TreeSHAP)</span>
                     <span class="text-muted" style="font-size: 0.72rem;">Impact Score</span>
                 </div>
                 <div class="shap-list">

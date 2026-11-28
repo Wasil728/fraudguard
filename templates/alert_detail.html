@@ -116,15 +116,48 @@
                     </div>
                 </div>
                 <div class="small text-muted">
-                    <p class="mb-0"><strong>Decision:</strong> Transaction score exceeds the active risk threshold. Account balance drainage discrepancy detected between starting balance and transfer amount.</p>
+                    <p class="mb-0"><strong>Decision:</strong> Transaction hybrid risk score exceeds the active policy threshold. Triggered by ML pattern analysis and/or real-time historical behavior checks.</p>
                 </div>
             </div>
             <div class="pt-3 border-top mt-3">
-                <span class="text-xs text-muted" style="font-size: 0.75rem;">Evaluation: Automated Machine Learning Risk Assessment</span>
+                <span class="text-xs text-muted" style="font-size: 0.75rem;">Evaluation: 2-Stage Hybrid Risk Assessment (XGBoost + Context Checks)</span>
             </div>
         </div>
     </div>
 </div>
+
+{% if alert.behavior_notes %}
+<!-- Stage 2: Banking Behavioral Context Checks -->
+<div class="card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h5 class="h6 mb-0 fw-bold text-dark">Real-Time Banking Context Checks (Stage 2)</h5>
+            <small class="text-muted">Historical velocity, personal spending baseline, and receiver trust checks from transaction history.</small>
+        </div>
+    </div>
+    <div class="row g-2">
+        {% for note in alert.behavior_notes %}
+        <div class="col-md-6">
+            <div class="shap-factor-row d-flex justify-content-between align-items-center h-100 mb-0">
+                <div class="pe-2">
+                    <div class="shap-factor-name">{{ note.check }}</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">{{ note.detail }}</div>
+                </div>
+                <div class="text-end text-nowrap">
+                    {% if note.impact > 0 %}
+                    <span class="shap-badge-raise">+{{ note.impact }}% Risk</span>
+                    {% elif note.impact < 0 %}
+                    <span class="shap-badge-lower">{{ note.impact }}% Relief</span>
+                    {% else %}
+                    <span class="badge bg-light text-secondary border">0% Neutral</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
 
 <!-- SHAP Feature Impact Chart -->
 <div class="card p-4 mb-4">
