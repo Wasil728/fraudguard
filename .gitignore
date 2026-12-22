@@ -3,8 +3,12 @@ venv/
 data/
 __pycache__/
 *.pyc
+*.sqlite3
 staticfiles/
 .ipynb_checkpoints/
 ml/artifacts/*
 !ml/artifacts/.gitkeep
+!ml/artifacts/model.joblib
+!ml/artifacts/meta.json
 .vscode/
+*.code-workspace

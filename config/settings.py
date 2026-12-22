@@ -29,9 +29,19 @@ SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-key-change-later")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DEBUG", "1") == "1"
 
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
+ALLOWED_HOSTS = [
+    h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h.strip()
+]
+render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if render_host and render_host not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_host)
+
 origins = os.getenv("CSRF_TRUSTED_ORIGINS", "")
-CSRF_TRUSTED_ORIGINS = origins.split(",") if origins else []
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in origins.split(",") if o.strip()]
+if render_host:
+    render_origin = f"https://{render_host}"
+    if render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(render_origin)
 
 
 # Application definition
@@ -81,18 +91,28 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 # Database
-# https://docs.djangoproject.com/en/6.1/ref/settings/#databases
-
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.mysql",
-        "NAME":     os.getenv("DB_NAME"),
-        "USER":     os.getenv("DB_USER"),
-        "PASSWORD": os.getenv("DB_PASSWORD"),
-        "HOST":     os.getenv("DB_HOST"),
-        "PORT":     os.getenv("DB_PORT"),
+# https://docs.djangoproject.com/en/4.2/ref/settings/#databases
+# Uses MySQL when DB_NAME & DB_HOST are configured (unless DB_ENGINE=sqlite); falls back cleanly to SQLite for cloud/demo deploys.
+if os.getenv("DB_ENGINE") != "sqlite" and os.getenv("DB_NAME") and os.getenv("DB_HOST"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME":     os.getenv("DB_NAME"),
+            "USER":     os.getenv("DB_USER"),
+            "PASSWORD": os.getenv("DB_PASSWORD"),
+            "HOST":     os.getenv("DB_HOST"),
+            "PORT":     os.getenv("DB_PORT", "3306"),
+        }
     }
-}
+else:
+    SQLITE_DIR = BASE_DIR / "data"
+    SQLITE_DIR.mkdir(parents=True, exist_ok=True)
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": SQLITE_DIR / "db.sqlite3",
+        }
+    }
 
 
 # Password validation
